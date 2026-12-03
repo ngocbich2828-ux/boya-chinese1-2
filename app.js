@@ -212,6 +212,8 @@
     try {
       const audioUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`;
       const audio = new Audio(audioUrl);
+      audio.playsInline = true;
+      audio.volume = 1.0;
       currentAudioPlayer = audio;
       audio.playbackRate = rate;
 
@@ -228,6 +230,8 @@
       audio.onerror = () => {
         const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
         const gAudio = new Audio(googleUrl);
+        gAudio.playsInline = true;
+        gAudio.volume = 1.0;
         currentAudioPlayer = gAudio;
         gAudio.playbackRate = rate;
         gAudio.onended = handleEnd;
