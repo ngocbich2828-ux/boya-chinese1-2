@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#090D16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Boya Master" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Boya Chinese Master - 博雅汉语 Sơ Cấp 1 & Sơ Cấp 2</title>
+    <script>
+      // Tu dong chuyen huong sang localhost:8088 neu dang mo bang file:// de nho quyen Micro vinh vien
+      if (window.location.protocol === 'file:') {
+        fetch('http://localhost:8088/data.js', { mode: 'no-cors' })
+          .then(function() {
+            window.location.href = 'http://localhost:8088/';
+          })
+          .catch(function(err) {
+            console.log('Local server chua bat, mo truc tiep tu mo_ung_dung.bat');
+          });
+      }
+    </script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              dark: {
+                bg: '#090D16',
+                card: '#111827',
+                surface: '#1F2937',
+                border: '#374151',
+              }
+            },
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+              chinese: ['"PingFang SC"', '"Microsoft YaHei"', '"Noto Sans SC"', '"SimHei"', 'sans-serif'],
+            }
+          }
+        }
+      }
+    </script>
+    <!-- Custom Stylesheet for 3D Flip Card, Dialogue Active Line, and Dark Mode -->
+    <link rel="stylesheet" href="styles.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-[#090D16] text-slate-100 antialiased selection:bg-emerald-500 selection:text-white min-h-screen flex flex-col">
+    <div id="root" class="min-h-screen flex flex-col"></div>
+
+    <!-- Application Data & Logic -->
+    <script src="data.js"></script>
+    <script src="data_boya2.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
