@@ -160,3 +160,17 @@ button, a, select, [onclick] {
     overflow-y: auto;
   }
 }
+
+/* Mi Zi Ge (Ô Mễ Tự Cách luyện viết chữ Hán) */
+.mizige-box {
+  position: relative;
+  background-color: #0b1120;
+  background-image:
+    linear-gradient(to right, transparent 49.5%, rgba(56, 189, 248, 0.22) 49.5%, rgba(56, 189, 248, 0.22) 50.5%, transparent 50.5%),
+    linear-gradient(to bottom, transparent 49.5%, rgba(56, 189, 248, 0.22) 49.5%, rgba(56, 189, 248, 0.22) 50.5%, transparent 50.5%),
+    linear-gradient(45deg, transparent 49.6%, rgba(56, 189, 248, 0.14) 49.6%, rgba(56, 189, 248, 0.14) 50.4%, transparent 50.4%),
+    linear-gradient(-45deg, transparent 49.6%, rgba(56, 189, 248, 0.14) 49.6%, rgba(56, 189, 248, 0.14) 50.4%, transparent 50.4%);
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  border-radius: 1rem;
+  touch-action: none;
+}

@@ -72,7 +72,14 @@
     quizSubmitted: false,
     quizScore: 0,
     quizFinished: false,
-    quizQuestions: []
+    quizQuestions: [],
+
+    // Hanzi Radical & Stroke Writing Modal
+    hanziModalWord: null,
+    hanziModalCharIdx: 0,
+    hanziWritingMode: 'animate', // 'animate' | 'quiz'
+    hanziStrokeCount: null,
+    hanziQuizStatus: ''
   };
 
   // --- SAVE STATE ---
@@ -1536,7 +1543,13 @@
 
       <!-- VOICE SETTINGS MODAL -->
       ${state.isVoiceModalOpen ? renderVoiceModal() : ''}
+
+      <!-- HANZI RADICAL & WRITING MODAL -->
+      ${state.hanziModalWord ? renderHanziModal() : ''}
     `;
+    if (state.hanziModalWord) {
+      setTimeout(initHanziWriterInstance, 30);
+    }
   }
 
   // ==========================================
@@ -2344,7 +2357,7 @@
                   <div class="flex items-start justify-between gap-3">
                     <div>
                       <div class="flex items-baseline gap-2">
-                        <span class="text-2xl font-bold font-chinese text-white tracking-wide">${w.hanzi}</span>
+                        <button onclick="window.openHanziModal('${w.hanzi.replace(/'/g, "\\'")}', '${(w.pinyin || '').replace(/'/g, "\\'")}', '${(w.hanviet || '').replace(/'/g, "\\'")}', '${(w.meaning || '').replace(/'/g, "\\'")}')" class="text-2xl font-bold font-chinese text-white hover:text-emerald-400 tracking-wide transition-colors text-left" title="Xem bộ thủ, cách nhớ & tập viết">${w.hanzi}</button>
                         <span class="text-sm font-mono text-cyan-400 font-semibold">${w.pinyin}</span>
                       </div>
                       <div class="flex items-center gap-2 text-xs text-slate-400 mt-1">
@@ -2359,6 +2372,9 @@
                     </div>
 
                     <div class="flex items-center gap-1.5">
+                      <button onclick="window.openHanziModal('${w.hanzi.replace(/'/g, "\\'")}', '${(w.pinyin || '').replace(/'/g, "\\'")}', '${(w.hanviet || '').replace(/'/g, "\\'")}', '${(w.meaning || '').replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold transition-colors" title="Phân tích bộ thủ & Tập viết">
+                        ✍️ Chiết tự
+                      </button>
                       <button onclick="window.playSpeech('${w.hanzi}')" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-cyan-400 hover:bg-slate-700 transition-colors" title="Nghe phát âm">
                         ${ICONS.volume}
                       </button>
@@ -2454,9 +2470,12 @@
                   <div class="text-6xl sm:text-7xl font-bold font-chinese text-white tracking-widest drop-shadow-md">
                     ${card.hanzi}
                   </div>
-                  <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                    <button onclick="event.stopPropagation(); window.playSpeech('${card.hanzi}')" class="px-4 py-2 rounded-full bg-slate-800/90 hover:bg-teal-500 hover:text-white text-slate-300 text-xs font-semibold border border-slate-700 transition-all inline-flex items-center gap-1.5 shadow">
+                  <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
+                    <button onclick="event.stopPropagation(); window.playSpeech('${card.hanzi}')" class="px-3.5 py-2 rounded-full bg-slate-800/90 hover:bg-teal-500 hover:text-white text-slate-300 text-xs font-semibold border border-slate-700 transition-all inline-flex items-center gap-1.5 shadow">
                       ${ICONS.volume} <span>Nghe mẫu</span>
+                    </button>
+                    <button onclick="event.stopPropagation(); window.openHanziModal('${card.hanzi.replace(/'/g, "\\'")}', '${(card.pinyin || '').replace(/'/g, "\\'")}', '${(card.hanviet || '').replace(/'/g, "\\'")}', '${(card.meaning || '').replace(/'/g, "\\'")}')" class="px-3.5 py-2 rounded-full bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-semibold border border-indigo-400/40 transition-all inline-flex items-center gap-1.5 shadow">
+                      <span>✍️ Bộ thủ & Viết</span>
                     </button>
                     ${isFcRecording ? `
                       <button onclick="event.stopPropagation(); window.stopFlashcardSpeaking()" class="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-lg shadow-rose-950/60 ring-2 ring-rose-400 animate-pulse transition-all inline-flex items-center gap-2">
@@ -2897,6 +2916,284 @@
           </div>
         `}
 
+      </div>
+    `;
+  }
+
+  // ==========================================
+  // HANZI RADICAL, MNEMONIC & WRITING MODAL
+  // ==========================================
+  let hanziWriterInstance = null;
+
+  function extractChineseChars(str) {
+    if (!str) return [];
+    return Array.from(str).filter(ch => /[\u4e00-\u9fff]/.test(ch));
+  }
+
+  window.openHanziModal = function(hanzi, pinyin, hanviet, meaning) {
+    const chars = extractChineseChars(hanzi);
+    if (chars.length === 0) return;
+    state.hanziModalWord = { hanzi, pinyin, hanviet, meaning, chars };
+    state.hanziModalCharIdx = 0;
+    state.hanziWritingMode = 'animate';
+    state.hanziStrokeCount = null;
+    state.hanziQuizStatus = '';
+    render();
+  };
+
+  window.closeHanziModal = function() {
+    state.hanziModalWord = null;
+    hanziWriterInstance = null;
+    render();
+  };
+
+  window.selectHanziChar = function(idx) {
+    state.hanziModalCharIdx = idx;
+    state.hanziWritingMode = 'animate';
+    state.hanziStrokeCount = null;
+    state.hanziQuizStatus = '';
+    render();
+  };
+
+  window.animateHanziStroke = function() {
+    state.hanziWritingMode = 'animate';
+    state.hanziQuizStatus = '';
+    if (hanziWriterInstance) {
+      hanziWriterInstance.cancelQuiz();
+      hanziWriterInstance.showCharacter();
+      hanziWriterInstance.animateCharacter();
+    } else {
+      render();
+    }
+  };
+
+  window.startHanziQuiz = function() {
+    state.hanziWritingMode = 'quiz';
+    state.hanziQuizStatus = '✍️ Hãy dùng tay hoặc chuột viết từng nét theo thứ tự chuẩn!';
+    const statusEl = document.getElementById('hanzi-quiz-status');
+    if (statusEl) statusEl.textContent = state.hanziQuizStatus;
+
+    if (hanziWriterInstance) {
+      hanziWriterInstance.quiz({
+        onMistake: function(strokeData) {
+          const el = document.getElementById('hanzi-quiz-status');
+          if (el) {
+            el.textContent = `⚠️ Nét số ${strokeData.strokeNum + 1} chưa đúng hướng/vị trí, hãy thử lại!`;
+            el.className = 'text-xs font-medium text-amber-400 text-center min-h-[1.25rem]';
+          }
+        },
+        onCorrectStroke: function(strokeData) {
+          const el = document.getElementById('hanzi-quiz-status');
+          if (el) {
+            el.textContent = `✓ Chuẩn! Còn ${strokeData.strokesRemaining} nét nữa...`;
+            el.className = 'text-xs font-medium text-emerald-400 text-center min-h-[1.25rem]';
+          }
+        },
+        onComplete: function(summaryData) {
+          const el = document.getElementById('hanzi-quiz-status');
+          if (el) {
+            el.textContent = `🎉 Tuyệt vời! Hoàn thành chữ "${summaryData.character}" (sai ${summaryData.totalMistakes} lần).`;
+            el.className = 'text-xs font-bold text-emerald-300 text-center min-h-[1.25rem]';
+          }
+        }
+      });
+    }
+  };
+
+  function initHanziWriterInstance() {
+    if (!state.hanziModalWord) return;
+    const container = document.getElementById('hanzi-writer-target');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const ch = state.hanziModalWord.chars[state.hanziModalCharIdx] || state.hanziModalWord.chars[0];
+    if (typeof HanziWriter === 'undefined') {
+      container.innerHTML = `<div class="w-full h-full flex items-center justify-center text-7xl font-chinese font-bold text-white">${ch}</div>`;
+      return;
+    }
+
+    try {
+      const size = window.innerWidth < 400 ? 190 : 220;
+      HanziWriter.loadCharacterData(ch).then(charData => {
+        const countEl = document.getElementById('hanzi-stroke-count');
+        if (countEl && charData && charData.strokes) {
+          countEl.textContent = `${charData.strokes.length} nét`;
+        }
+      }).catch(() => {});
+
+      hanziWriterInstance = HanziWriter.create(container, ch, {
+        width: size,
+        height: size,
+        padding: 12,
+        strokeAnimationSpeed: 1.1,
+        delayBetweenStrokes: 220,
+        strokeColor: '#f8fafc',
+        radicalColor: '#10b981',
+        outlineColor: '#334155',
+        drawingColor: '#38bdf8',
+        drawingWidth: 16,
+        showOutline: true,
+        showHintAfterMisses: 2,
+        highlightOnComplete: true
+      });
+
+      if (state.hanziWritingMode === 'quiz') {
+        window.startHanziQuiz();
+      } else {
+        hanziWriterInstance.animateCharacter();
+      }
+    } catch (e) {
+      container.innerHTML = `<div class="w-full h-full flex items-center justify-center text-7xl font-chinese font-bold text-white">${ch}</div>`;
+    }
+  }
+
+  function renderHanziModal() {
+    const w = state.hanziModalWord;
+    if (!w) return '';
+    const ch = w.chars[state.hanziModalCharIdx] || w.chars[0];
+    const db = window.HANZI_DB || { radicals: {}, chars: {}, context: {} };
+    const charInfo = db.chars[ch] || null;
+    const radInfo = charInfo && db.radicals[charInfo.rad] ? db.radicals[charInfo.rad] : null;
+    const ctxInfo = db.context[ch] || {};
+
+    return `
+      <div class="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in" onclick="if(event.target === this) window.closeHanziModal()">
+        <div class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#111827] border border-slate-700 shadow-2xl p-4 sm:p-6 space-y-5">
+          
+          <!-- Modal Header -->
+          <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold uppercase tracking-wider">
+                  Chiết tự &amp; Tập viết
+                </span>
+                <span class="text-sm font-mono text-cyan-400 font-bold">${w.pinyin}</span>
+                ${w.hanviet ? `<span class="text-xs text-slate-400">(HV: <strong class="text-slate-200">${w.hanviet}</strong>)</span>` : ''}
+              </div>
+              <h3 class="text-lg sm:text-xl font-bold text-white mt-1.5 flex items-center gap-2">
+                <span class="font-chinese text-2xl text-emerald-300">${w.hanzi}</span>
+                <span class="text-slate-400 text-sm font-normal">&mdash; ${w.meaning}</span>
+              </h3>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="window.playSpeech('${ch}')" class="p-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-slate-200 transition-colors" title="Nghe phát âm chữ ${ch}">
+                ${ICONS.volume}
+              </button>
+              <button onclick="window.closeHanziModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white transition-colors" title="Đóng">
+                ${ICONS.x}
+              </button>
+            </div>
+          </div>
+
+          <!-- Character Selector if multi-char word -->
+          ${w.chars.length > 1 ? `
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs text-slate-400 font-medium">Chọn chữ để phân tích:</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${w.chars.map((c, idx) => `
+                  <button onclick="window.selectHanziChar(${idx})" class="w-10 h-10 rounded-xl font-chinese text-xl font-bold transition-all border ${idx === state.hanziModalCharIdx ? 'bg-emerald-600 text-white border-emerald-400 shadow-lg shadow-emerald-500/25 scale-105' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}">
+                    ${c}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Main Body: Writing Canvas + Radical Analysis -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            
+            <!-- Left: Interactive Stroke Order & Writing Pad -->
+            <div class="md:col-span-5 flex flex-col items-center space-y-3 bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+              <div class="w-full flex items-center justify-between text-xs">
+                <span class="text-slate-400 font-medium">Chữ: <strong class="text-white font-chinese text-base">${ch}</strong></span>
+                <span id="hanzi-stroke-count" class="px-2 py-0.5 rounded-md bg-slate-800 text-cyan-300 font-mono text-[11px] border border-slate-700">Đang tải nét...</span>
+              </div>
+
+              <div id="hanzi-writer-target" class="mizige-box w-[190px] h-[190px] sm:w-[220px] sm:h-[220px] flex items-center justify-center shadow-inner"></div>
+
+              <p id="hanzi-quiz-status" class="text-xs font-medium text-slate-400 text-center min-h-[1.25rem]">
+                ${state.hanziQuizStatus || 'Màu xanh lá là nét của Bộ thủ chính'}
+              </p>
+
+              <div class="grid grid-cols-2 gap-2 w-full">
+                <button onclick="window.animateHanziStroke()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                  <span>▶</span> <span>Xem nét viết</span>
+                </button>
+                <button onclick="window.startHanziQuiz()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow">
+                  <span>✍️</span> <span>Tự tập viết</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right: Radical, Structure, Mnemonic & Stroke Rule -->
+            <div class="md:col-span-7 space-y-3.5">
+              
+              <!-- 1. Bộ thủ & Kết cấu -->
+              <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-2.5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                  <span>🧩 Phân tích Bộ thủ &amp; Kết cấu</span>
+                </h4>
+                ${charInfo ? `
+                  <div class="flex flex-wrap items-center gap-2">
+                    <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center gap-2">
+                      <span class="text-xl font-chinese font-bold text-emerald-300">${charInfo.rad}</span>
+                      <div class="text-xs leading-tight">
+                        <div class="font-bold text-emerald-200">Bộ ${radInfo ? radInfo.name : charInfo.rad}</div>
+                        ${radInfo ? `<div class="text-[11px] text-emerald-400/80">${radInfo.meaning}</div>` : ''}
+                      </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 text-xs font-medium">
+                      Kết cấu: <strong class="text-white">${charInfo.struct}</strong>
+                    </span>
+                  </div>
+                  <div class="pt-1 space-y-1">
+                    <p class="text-[11px] text-slate-400 font-semibold uppercase">Chiết tự thành phần:</p>
+                    <ul class="space-y-1">
+                      ${charInfo.parts.map(p => `
+                        <li class="text-xs text-slate-200 flex items-center gap-2">
+                          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span>
+                          <span>${p}</span>
+                        </li>
+                      `).join('')}
+                    </ul>
+                  </div>
+                ` : `
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    Chữ <strong class="text-white font-chinese text-base">${ch}</strong>
+                    ${ctxInfo.hanviet ? ` (Âm Hán Việt: <strong class="text-cyan-300">${ctxInfo.hanviet}</strong>)` : ''}.
+                    ${ctxInfo.meaning ? `<br><span class="text-slate-400">${ctxInfo.meaning}</span>` : ''}
+                  </p>
+                  <p class="text-xs text-emerald-300/90 bg-emerald-950/30 border border-emerald-500/20 rounded-xl p-2.5">
+                    💡 Các nét được tô <strong class="text-emerald-400">màu xanh lá</strong> ở khung bên cạnh chính là <strong>Bộ thủ gốc</strong> tạo nên ý nghĩa cốt lõi của chữ <strong>${ch}</strong>.
+                  </p>
+                `}
+              </div>
+
+              <!-- 2. Gợi ý cách ghi nhớ -->
+              <div class="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 space-y-1.5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  💡 Gợi ý cách ghi nhớ nhanh
+                </h4>
+                <p class="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+                  ${charInfo ? charInfo.mnemonic : `Hãy quan sát phần bộ thủ tô màu xanh ở ô tập viết, liên kết với âm Hán Việt${ctxInfo.hanviet ? ' <b>' + ctxInfo.hanviet + '</b>' : ''} và tự viết lại 2–3 lần để ghi nhớ mặt chữ <b>${ch}</b> lâu nhất!`}
+                </p>
+              </div>
+
+              <!-- 3. Quy tắc viết chuẩn -->
+              <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-1.5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                  ✍️ Quy tắc bút thuận (Thứ tự nét)
+                </h4>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  ${charInfo ? charInfo.strokeRule : 'Tuân thủ quy tắc bút thuận chuẩn: Ngang trước sổ sau, Phẩy trước mác sau, Từ trên xuống dưới, Từ trái sang phải, Ngoài trước trong sau (vào nhà trước, đóng cửa sau).'}
+                </p>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
       </div>
     `;
   }
